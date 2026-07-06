@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Inscription — Batcave</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <nav>
+      <a class="brand" href="/auth/login">BATCAVE</a>
+      <ul>
+        <li><a href="/auth/login">Connexion</a></li>
+      </ul>
+    </nav>
+
+    <main>
+      <h1>Bienvenue jeune justicier !</h1>
+      <p>Entre tes infos pour entrer dans la batcave</p>
+      <form action="/auth/register" method="POST">
+        <div>
+          <label for="username">Ton nom de justicier</label>
+          <input type="text" name="username" id="username" required autofocus />
+        </div>
+        <div>
+          <label for="password">Mot de passe secret</label>
+          <input type="password" name="password" id="password" required />
+        </div>
+        <button type="submit">Rejoindre la batcave</button>
+      </form>
+      <p style="margin-top: 1.25rem;">
+        Déjà inscrit ? <a href="/auth/login">Entre dans la batcave</a>
+      </p>
+      <script>
+        const params = new URLSearchParams(window.location.search);
+        const error = params.get("error");
+        if (error) {
+          const p = document.createElement("p");
+          p.className = "error";
+          p.textContent = error;
+          document.querySelector("main").appendChild(p);
+        }
+      </script>
+    </main>
+  </body>
+</html>

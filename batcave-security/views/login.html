@@ -4,24 +4,23 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Connexion — Batcave</title>
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
     <nav>
-      <a class="brand" href="#">BATCAVE</a>
+      <a class="brand" href="/auth/login">BATCAVE</a>
       <ul>
-        <li><a href="/login.html">Connexion</a></li>
-        <li><a href="/register.html">Inscription</a></li>
+        <li><a href="/auth/register">Inscription</a></li>
       </ul>
     </nav>
 
     <main>
       <h1>Accès Batcave</h1>
       <p>Identifie-toi pour accéder au Bat-Computer</p>
-      <form id="login-form">
+      <form action="/auth/login" method="POST">
         <div>
           <label for="username">Nom de justicier</label>
-          <input type="text" name="username" id="username" required />
+          <input type="text" name="username" id="username" required autofocus />
         </div>
         <div>
           <label for="password">Mot de passe secret</label>
@@ -30,11 +29,18 @@
         <button type="submit">Entrer dans la Batcave</button>
       </form>
       <p style="margin-top: 1.25rem;">
-        Pas encore inscrit ? <a href="/register.html">Rejoins la Batcave</a>
+        Pas encore inscrit ? <a href="/auth/register">Rejoins la Batcave</a>
       </p>
-      <p id="message"></p>
+      <script>
+        const params = new URLSearchParams(window.location.search);
+        const error = params.get("error");
+        if (error) {
+          const p = document.createElement("p");
+          p.className = "error";
+          p.textContent = error;
+          document.querySelector("main").appendChild(p);
+        }
+      </script>
     </main>
-
-    <script src="login.js"></script>
   </body>
 </html>

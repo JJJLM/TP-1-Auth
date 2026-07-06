@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
@@ -8,10 +8,10 @@
   </head>
   <body>
     <nav>
-      <a class="brand" href="#">BATCAVE</a>
+      <a class="brand" href="/bat-computer">BATCAVE</a>
       <ul>
-        <li><a href="/bat-computer">Bat-Computer</a></li>
-        <li><a href="#" onclick="logout()">Déconnexion</a></li>
+        <li id="nav-audit" style="display:none"><a href="/admin/audit">Journal d'audit</a></li>
+        <li><a href="/auth/logout">Déconnexion</a></li>
       </ul>
     </nav>
 
@@ -34,9 +34,7 @@
           <label for="secret-desc">Description</label>
           <input type="text" id="secret-desc" required />
         </div>
-        <button type="submit" style="margin-top: 1rem">
-          Ajouter à l'arsenal
-        </button>
+        <button type="submit" style="margin-top: 1rem">Ajouter à l'arsenal</button>
       </form>
       <p id="secret-message"></p>
 
@@ -46,64 +44,64 @@
           <label for="report-content">Contenu du rapport</label>
           <input type="text" id="report-content" required />
         </div>
-        <button type="submit" style="margin-top: 1rem">
-          Enregistrer le rapport
-        </button>
+        <button type="submit" style="margin-top: 1rem">Enregistrer le rapport</button>
       </form>
       <p id="report-message"></p>
       <ul id="reports-list" class="reports-grid"></ul>
 
       <div style="margin-top: 2rem">
-        <button class="secondary" onclick="logout()">Quitter la Batcave</button>
+        <a href="/auth/logout"><button class="secondary">Quitter la Batcave</button></a>
       </div>
     </main>
 
     <script>
-      const auth = sessionStorage.getItem("auth");
-      if (!auth) window.location.href = "/";
-
       async function loadMe() {
-        const res = await fetch("/api/me", {
-          headers: { Authorization: `Basic ${auth}` },
-        });
-        if (!res.ok) return;
+        const res = await fetch("/api/me");
+        if (!res.ok) { window.location.href = "/auth/login"; return; }
         const { username, role } = await res.json();
-        document.getElementById(
-          "welcome"
-        ).textContent = `Bienvenue, ${username}`;
+        document.getElementById("welcome").textContent = `Bienvenue, Justicier ${username}`;
         if (role === "ADMIN") {
           document.getElementById("secret-form-title").style.display = "";
           document.getElementById("secret-form").style.display = "";
           document.getElementById("report-form").style.display = "";
+          document.getElementById("nav-audit").style.display = "";
         }
       }
 
       async function loadGadgets() {
         try {
-          const response = await fetch("/api/secrets", {
-            headers: { Authorization: `Basic ${auth}` },
-          });
-          if (!response.ok) throw new Error("Accès refusé");
-
+          const response = await fetch("/api/secrets");
+          if (!response.ok) throw new Error();
           const gadgets = await response.json();
           const list = document.getElementById("gadgets-list");
           list.innerHTML = "";
-
           gadgets.forEach((gadget) => {
             const li = document.createElement("li");
             li.className = "gadget-card";
             li.innerHTML = `<strong>${gadget.name}</strong><span>${gadget.desc}</span>`;
             list.appendChild(li);
           });
-        } catch (err) {
+        } catch {
           document.getElementById("gadgets-list").innerHTML =
             "<li style='color: #f44336;'>Erreur : Accès non autorisé</li>";
         }
       }
 
-      function logout() {
-        sessionStorage.removeItem("auth");
-        window.location.href = "/";
+      async function loadReports() {
+        const res = await fetch("/api/reports");
+        if (!res.ok) return;
+        const reports = await res.json();
+        const list = document.getElementById("reports-list");
+        if (reports.length === 0) {
+          list.innerHTML = "<li>Aucun rapport pour l'instant.</li>";
+        } else {
+          list.innerHTML = reports.map((r) => `
+            <li class="report-card">
+              <span class="report-date">${new Date(r.created_at).toLocaleString("fr-FR")}</span>
+              <span class="report-content">${r.content}</span>
+            </li>
+          `).join("");
+        }
       }
 
       document.getElementById("report-form").onsubmit = async (e) => {
@@ -111,10 +109,7 @@
         const content = document.getElementById("report-content").value;
         const res = await fetch("/api/reports", {
           method: "POST",
-          headers: {
-            Authorization: `Basic ${auth}`,
-            "Content-Type": "application/json",
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ content }),
         });
         const msg = document.getElementById("report-message");
@@ -127,41 +122,13 @@
         }
       };
 
-      async function loadReports() {
-        const res = await fetch("/api/reports", {
-          headers: { Authorization: `Basic ${auth}` },
-        });
-        if (!res.ok) return;
-        const reports = await res.json();
-        const list = document.getElementById("reports-list");
-        if (reports.length === 0) {
-          list.innerHTML = "<li>Aucun rapport pour l'instant.</li>";
-        } else {
-          list.innerHTML = reports
-            .map(
-              (r) => `
-            <li class="report-card">
-              <span class="report-date">${new Date(r.created_at).toLocaleString(
-                "fr-FR"
-              )}</span>
-              <span class="report-content">${r.content}</span>
-            </li>
-          `
-            )
-            .join("");
-        }
-      }
-
       document.getElementById("secret-form").onsubmit = async (e) => {
         e.preventDefault();
         const name = document.getElementById("secret-name").value;
         const desc = document.getElementById("secret-desc").value;
         const res = await fetch("/api/secrets", {
           method: "POST",
-          headers: {
-            Authorization: `Basic ${auth}`,
-            "Content-Type": "application/json",
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name, desc }),
         });
         const msg = document.getElementById("secret-message");
