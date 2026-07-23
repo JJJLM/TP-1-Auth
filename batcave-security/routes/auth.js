@@ -1,7 +1,14 @@
 const express = require("express");
 const bcrypt = require("bcrypt");
+const crypto = require("crypto");
+const jwt = require("jsonwebtoken");
 const path = require("path");
 const db = require("../config/db");
+
+const COOKIE_OPTS = {
+  httpOnly: true,
+  sameSite: "strict",
+};
 
 const router = express.Router();
 
@@ -35,19 +42,40 @@ router.post("/login", async (req, res) => {
   if (user && (await bcrypt.compare(password, user.password_hash))) {
     delete failedAttempts[username];
 
-    req.session.regenerate((err) => {
-      if (err) return res.redirect("/auth/login?error=Erreur+serveur");
-      req.session.user = {
-        id: user.id,
-        username: user.username,
-        role: user.role,
-        ip: req.ip,
-        userAgent: req.headers["user-agent"],
-      };
-      db.prepare("INSERT INTO logs (username, route) VALUES (?, ?)").run(user.username, "/auth/login");
-      db.prepare("INSERT INTO connexions_audit (username, action, ip_address, user_agent) VALUES (?, 'LOGIN', ?, ?)").run(user.username, req.ip, req.headers["user-agent"]);
-      req.session.save(() => res.redirect("/bat-computer"));
+    const accessToken = jwt.sign(
+      { id: user.id, username: user.username, role: user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: "15s" }
+    );
+
+    const refreshToken = crypto.randomBytes(64).toString("hex");
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .replace("T", " ")
+      .slice(0, 19);
+
+    db.prepare(
+      "INSERT INTO refresh_tokens (token, user_id, expires_at) VALUES (?, ?, ?)"
+    ).run(refreshToken, user.id, expiresAt);
+
+    db.prepare("INSERT INTO logs (username, route) VALUES (?, ?)").run(
+      user.username,
+      "/auth/login"
+    );
+    db.prepare(
+      "INSERT INTO connexions_audit (username, action, ip_address, user_agent) VALUES (?, 'LOGIN', ?, ?)"
+    ).run(user.username, req.ip, req.headers["user-agent"]);
+
+    res.cookie("access_token", accessToken, {
+      ...COOKIE_OPTS,
+      maxAge: 15 * 1000,
     });
+    res.cookie("refresh_token", refreshToken, {
+      ...COOKIE_OPTS,
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    return res.redirect("/bat-computer");
   } else {
     if (!failedAttempts[username])
       failedAttempts[username] = { count: 0, blockedUntil: 0 };
@@ -63,16 +91,67 @@ router.post("/login", async (req, res) => {
 });
 
 router.get("/logout", (req, res) => {
-  const username = req.session?.user?.username;
-  const ip = req.ip;
-  const ua = req.headers["user-agent"];
-  req.session.destroy(() => {
-    if (username) {
-      db.prepare("INSERT INTO connexions_audit (username, action, ip_address, user_agent) VALUES (?, 'LOGOUT', ?, ?)").run(username, ip, ua);
+  const refreshToken = req.cookies?.refresh_token;
+
+  if (refreshToken) {
+    const row = db
+      .prepare(
+        "SELECT users.username FROM refresh_tokens JOIN users ON users.id = refresh_tokens.user_id WHERE refresh_tokens.token = ?"
+      )
+      .get(refreshToken);
+
+    db.prepare("DELETE FROM refresh_tokens WHERE token = ?").run(refreshToken);
+
+    if (row) {
+      db.prepare(
+        "INSERT INTO connexions_audit (username, action, ip_address, user_agent) VALUES (?, 'LOGOUT', ?, ?)"
+      ).run(row.username, req.ip, req.headers["user-agent"]);
     }
-    res.clearCookie("bat_identity");
-    res.redirect("/auth/login");
+  }
+
+  res.clearCookie("access_token");
+  res.clearCookie("refresh_token");
+  res.redirect("/auth/login");
+});
+
+router.post("/refresh", (req, res) => {
+  const token = req.cookies?.refresh_token;
+
+  if (!token) {
+    return res.status(401).json({ error: "Refresh token manquant" });
+  }
+
+  const row = db
+    .prepare(
+      `SELECT refresh_tokens.expires_at, users.id, users.username, users.role
+     FROM refresh_tokens
+     JOIN users ON users.id = refresh_tokens.user_id
+     WHERE refresh_tokens.token = ?`
+    )
+    .get(token);
+
+  if (!row) {
+    return res.status(401).json({ error: "Refresh token invalide" });
+  }
+
+  if (new Date(row.expires_at) < new Date()) {
+    db.prepare("DELETE FROM refresh_tokens WHERE token = ?").run(token);
+    res.clearCookie("access_token");
+    res.clearCookie("refresh_token");
+    return res.status(401).json({ error: "Refresh token expiré" });
+  }
+
+  const accessToken = jwt.sign(
+    { id: row.id, username: row.username, role: row.role },
+    process.env.JWT_SECRET,
+    { expiresIn: "15s" }
+  );
+
+  res.cookie("access_token", accessToken, {
+    ...COOKIE_OPTS,
+    maxAge: 15 * 1000,
   });
+  return res.json({ ok: true });
 });
 
 router.get("/register", (_req, res) => {
@@ -108,17 +187,33 @@ router.post("/register", async (req, res) => {
       .prepare("INSERT INTO users (username, password_hash) VALUES (?, ?)")
       .run(trimmedUsername, hash);
 
-    req.session.regenerate((err) => {
-      if (err) return res.redirect("/auth/login");
-      req.session.user = {
-        id: result.lastInsertRowid,
-        username: trimmedUsername,
-        role: "USER",
-        ip: req.ip,
-        userAgent: req.headers["user-agent"],
-      };
-      req.session.save(() => res.redirect("/bat-computer"));
+    const newUserId = result.lastInsertRowid;
+
+    const accessToken = jwt.sign(
+      { id: newUserId, username: trimmedUsername, role: "USER" },
+      process.env.JWT_SECRET,
+      { expiresIn: "15s" }
+    );
+
+    const refreshToken = crypto.randomBytes(64).toString("hex");
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .replace("T", " ")
+      .slice(0, 19);
+
+    db.prepare(
+      "INSERT INTO refresh_tokens (token, user_id, expires_at) VALUES (?, ?, ?)"
+    ).run(refreshToken, newUserId, expiresAt);
+
+    res.cookie("access_token", accessToken, {
+      ...COOKIE_OPTS,
+      maxAge: 15 * 1000,
     });
+    res.cookie("refresh_token", refreshToken, {
+      ...COOKIE_OPTS,
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+    res.redirect("/bat-computer");
   } catch (err) {
     if (err.code === "SQLITE_CONSTRAINT_UNIQUE") {
       return res.redirect("/auth/register?error=Ce+nom+est+déjà+pris");

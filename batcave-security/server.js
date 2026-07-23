@@ -1,5 +1,6 @@
 require("dotenv").config();
 const express = require("express");
+const cookieParser = require("cookie-parser");
 const session = require("express-session");
 const SqliteStore = require("better-sqlite3-session-store")(session);
 const Database = require("better-sqlite3");
@@ -8,9 +9,9 @@ const path = require("path");
 const authRouter = require("./routes/auth");
 const apiRouter = require("./routes/batcomputer");
 const viewsRouter = require("./routes/views");
-const checkFingerprint = require("./middlewares/checkFingerprint");
 
 const app = express();
+app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static("public"));
@@ -30,7 +31,6 @@ app.use(session({
   },
 }));
 
-app.use(checkFingerprint);
 app.use("/auth", authRouter);
 app.use("/api", apiRouter);
 app.use(viewsRouter);

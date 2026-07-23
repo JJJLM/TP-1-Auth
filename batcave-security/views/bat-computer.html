@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Bat-Computer</title>
     <link rel="stylesheet" href="/style.css" />
+    <script src="/dashboard.js"></script>
   </head>
   <body>
     <nav>
@@ -56,7 +57,7 @@
 
     <script>
       async function loadMe() {
-        const res = await fetch("/api/me");
+        const res = await apiFetch("/api/me");
         if (!res.ok) { window.location.href = "/auth/login"; return; }
         const { username, role } = await res.json();
         document.getElementById("welcome").textContent = `Bienvenue, Justicier ${username}`;
@@ -70,7 +71,7 @@
 
       async function loadGadgets() {
         try {
-          const response = await fetch("/api/secrets");
+          const response = await apiFetch("/api/secrets");
           if (!response.ok) throw new Error();
           const gadgets = await response.json();
           const list = document.getElementById("gadgets-list");
@@ -88,7 +89,7 @@
       }
 
       async function loadReports() {
-        const res = await fetch("/api/reports");
+        const res = await apiFetch("/api/reports");
         if (!res.ok) return;
         const reports = await res.json();
         const list = document.getElementById("reports-list");
@@ -107,7 +108,7 @@
       document.getElementById("report-form").onsubmit = async (e) => {
         e.preventDefault();
         const content = document.getElementById("report-content").value;
-        const res = await fetch("/api/reports", {
+        const res = await apiFetch("/api/reports", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ content }),
@@ -126,7 +127,7 @@
         e.preventDefault();
         const name = document.getElementById("secret-name").value;
         const desc = document.getElementById("secret-desc").value;
-        const res = await fetch("/api/secrets", {
+        const res = await apiFetch("/api/secrets", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name, desc }),
