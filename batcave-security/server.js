@@ -10,6 +10,7 @@ const path = require("path");
 const authRouter = require("./routes/auth");
 const apiRouter = require("./routes/batcomputer");
 const twofaRouter = require("./routes/twofa");
+const oauthRouter = require("./routes/oauth");
 const viewsRouter = require("./routes/views");
 
 const app = express();
@@ -24,17 +25,18 @@ const sessionDb = new Database("database.db");
 app.use(session({
   name: "bat_identity",
   secret: process.env.SESSION_SECRET,
-  resave: false,
-  saveUninitialized: false,
+  resave: true,          // force la réécriture en store à chaque requête
+  saveUninitialized: true, // sauvegarde même les sessions vides (nécessaire pour OAuth)
   store: new SqliteStore({ client: sessionDb }),
   cookie: {
     httpOnly: true,
-    sameSite: "strict",
+    sameSite: "lax",
     maxAge: 1800000,
   },
 }));
 
 app.use("/auth", authRouter);
+app.use("/auth", oauthRouter);
 app.use("/api", apiRouter);
 app.use("/api/2fa", twofaRouter);
 app.use(viewsRouter);
