@@ -10,6 +10,10 @@ router.get("/", (_req, res) => {
   res.redirect("/auth/login");
 });
 
+router.get("/setup-2fa", (_req, res) => {
+  res.sendFile(path.join(__dirname, "../views/setup-2fa.html"));
+});
+
 router.get("/bat-computer", isAuthenticated, (_req, res) => {
   res.sendFile(path.join(__dirname, "../views/bat-computer.html"));
 });

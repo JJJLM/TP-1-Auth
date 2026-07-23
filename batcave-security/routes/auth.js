@@ -24,15 +24,15 @@ router.post("/login", async (req, res) => {
   const { username, password } = req.body;
 
   if (!username || !password) {
-    return res.redirect("/auth/login?error=Identifiants+manquants");
+    return res.status(400).json({ error: "Identifiants manquants." });
   }
 
   const attempt = failedAttempts[username];
   if (attempt && attempt.blockedUntil > Date.now()) {
     const remaining = Math.ceil((attempt.blockedUntil - Date.now()) / 1000);
-    return res.redirect(
-      `/auth/login?error=Compte+bloqué.+Réessayez+dans+${remaining}s`
-    );
+    return res.status(429).json({
+      error: `Compte bloqué. Réessayez dans ${remaining}s.`,
+    });
   }
 
   const user = db
@@ -42,51 +42,33 @@ router.post("/login", async (req, res) => {
   if (user && (await bcrypt.compare(password, user.password_hash))) {
     delete failedAttempts[username];
 
-    const accessToken = jwt.sign(
-      { id: user.id, username: user.username, role: user.role },
-      process.env.JWT_SECRET,
-      { expiresIn: "15s" }
-    );
-
-    const refreshToken = crypto.randomBytes(64).toString("hex");
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .replace("T", " ")
-      .slice(0, 19);
-
-    db.prepare(
-      "INSERT INTO refresh_tokens (token, user_id, expires_at) VALUES (?, ?, ?)"
-    ).run(refreshToken, user.id, expiresAt);
-
     db.prepare("INSERT INTO logs (username, route) VALUES (?, ?)").run(
       user.username,
       "/auth/login"
     );
-    db.prepare(
-      "INSERT INTO connexions_audit (username, action, ip_address, user_agent) VALUES (?, 'LOGIN', ?, ?)"
-    ).run(user.username, req.ip, req.headers["user-agent"]);
 
-    res.cookie("access_token", accessToken, {
-      ...COOKIE_OPTS,
-      maxAge: 15 * 1000,
-    });
-    res.cookie("refresh_token", refreshToken, {
-      ...COOKIE_OPTS,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    if (!user.two_factor_enabled) {
+      return res.status(403).json({
+        error:
+          "Vous devez activer la double authentification avant de vous connecter.",
+        requires2FASetup: true,
+      });
+    }
 
-    return res.redirect("/bat-computer");
+    return res.json({
+      requires2FA: true,
+      message: "Étape 1 validée. Veuillez fournir votre code TOTP.",
+      username: user.username,
+    });
   } else {
     if (!failedAttempts[username])
       failedAttempts[username] = { count: 0, blockedUntil: 0 };
     failedAttempts[username].count += 1;
     if (failedAttempts[username].count >= MAX_ATTEMPTS) {
       failedAttempts[username].blockedUntil = Date.now() + BLOCK_DURATION;
-      return res.redirect(
-        "/auth/login?error=Trop+de+tentatives.+Compte+bloqué+30+secondes"
-      );
+      return res.status(429).json({ error: "Trop de tentatives. Compte bloqué 30 secondes." });
     }
-    return res.redirect("/auth/login?error=Identifiants+invalides");
+    return res.status(401).json({ error: "Identifiants invalides." });
   }
 });
 
@@ -144,12 +126,12 @@ router.post("/refresh", (req, res) => {
   const accessToken = jwt.sign(
     { id: row.id, username: row.username, role: row.role },
     process.env.JWT_SECRET,
-    { expiresIn: "15s" }
+    { expiresIn: "15m" }
   );
 
   res.cookie("access_token", accessToken, {
     ...COOKIE_OPTS,
-    maxAge: 15 * 1000,
+    maxAge: 15 * 60 * 1000,
   });
   return res.json({ ok: true });
 });
@@ -192,7 +174,7 @@ router.post("/register", async (req, res) => {
     const accessToken = jwt.sign(
       { id: newUserId, username: trimmedUsername, role: "USER" },
       process.env.JWT_SECRET,
-      { expiresIn: "15s" }
+      { expiresIn: "15m" }
     );
 
     const refreshToken = crypto.randomBytes(64).toString("hex");
@@ -207,13 +189,13 @@ router.post("/register", async (req, res) => {
 
     res.cookie("access_token", accessToken, {
       ...COOKIE_OPTS,
-      maxAge: 15 * 1000,
+      maxAge: 15 * 60 * 1000,
     });
     res.cookie("refresh_token", refreshToken, {
       ...COOKIE_OPTS,
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
-    res.redirect("/bat-computer");
+    res.redirect("/setup-2fa");
   } catch (err) {
     if (err.code === "SQLITE_CONSTRAINT_UNIQUE") {
       return res.redirect("/auth/register?error=Ce+nom+est+déjà+pris");

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Activer le 2FA — Batcave</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <nav>
+      <a class="brand" href="/auth/login">BATCAVE</a>
+      <ul>
+        <li><a href="/auth/logout">Déconnexion</a></li>
+      </ul>
+    </nav>
+
+    <main style="max-width: 480px">
+      <h1>Activer le 2FA</h1>
+      <p>
+        Scanne le QR code avec Google authenticator, puis entre le code à 6
+        chiffres pour confirmer.
+      </p>
+
+      <div id="step-qr">
+        <p id="qr-status" style="color: #888">Génération du QR code…</p>
+        <img
+          id="qr-img"
+          src=""
+          alt="QR Code 2FA"
+          style="
+            display: none;
+            margin: 1.5rem auto;
+            display: none;
+            border-radius: 8px;
+          "
+        />
+        <p id="secret-fallback" style="display: none"></p>
+
+        <form id="confirm-form" style="display: none; margin-top: 1.5rem">
+          <div>
+            <label for="totp-code">Code de confirmation (6 chiffres)</label>
+            <input
+              type="text"
+              id="totp-code"
+              inputmode="numeric"
+              maxlength="6"
+              pattern="[0-9]{6}"
+              placeholder="000000"
+              required
+              autofocus
+            />
+          </div>
+          <button type="submit" style="margin-top: 1rem">
+            Confirmer et activer
+          </button>
+        </form>
+
+        <p id="confirm-error" class="error" style="display: none"></p>
+      </div>
+
+      <div id="step-success" style="display: none">
+        <p style="color: #4caf50; font-size: 1.1rem">
+          2FA activée avec succès !
+        </p>
+        <p>
+          Tu peux maintenant te connecter avec ton mot de passe + ton code TOTP.
+        </p>
+        <a href="/auth/login"
+          ><button style="margin-top: 1rem">Aller à la connexion</button></a
+        >
+      </div>
+    </main>
+
+    <script src="/setup-2fa.js"></script>
+  </body>
+</html>

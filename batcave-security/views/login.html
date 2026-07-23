@@ -1,10 +1,11 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Connexion — Batcave</title>
     <link rel="stylesheet" href="/style.css" />
+    <script src="/login.js?v=2" defer></script>
   </head>
   <body>
     <nav>
@@ -17,7 +18,8 @@
     <main>
       <h1>Accès Batcave</h1>
       <p>Identifie-toi pour accéder au Bat-Computer</p>
-      <form action="/auth/login" method="POST">
+
+      <form id="login-form">
         <div>
           <label for="username">Nom de justicier</label>
           <input type="text" name="username" id="username" required autofocus />
@@ -26,21 +28,34 @@
           <label for="password">Mot de passe secret</label>
           <input type="password" name="password" id="password" required />
         </div>
-        <button type="submit">Entrer dans la Batcave</button>
+        <button type="button" id="login-btn">Entrer dans la Batcave</button>
       </form>
-      <p style="margin-top: 1.25rem;">
+
+      <form id="totp-form" style="display: none">
+        <p style="color: #f5c518; margin-bottom: 1rem">
+          Identifiants validés. Entre le code de ton application TOTP.
+        </p>
+        <div>
+          <label for="totp-code">Code à 6 chiffres</label>
+          <input
+            type="text"
+            id="totp-code"
+            inputmode="numeric"
+            maxlength="6"
+            pattern="[0-9]{6}"
+            placeholder="000000"
+            required
+            autofocus
+          />
+        </div>
+        <button type="submit">Valider le code</button>
+      </form>
+
+      <p id="login-error" class="error" style="display: none"></p>
+
+      <p style="margin-top: 1.25rem">
         Pas encore inscrit ? <a href="/auth/register">Rejoins la Batcave</a>
       </p>
-      <script>
-        const params = new URLSearchParams(window.location.search);
-        const error = params.get("error");
-        if (error) {
-          const p = document.createElement("p");
-          p.className = "error";
-          p.textContent = error;
-          document.querySelector("main").appendChild(p);
-        }
-      </script>
     </main>
   </body>
 </html>

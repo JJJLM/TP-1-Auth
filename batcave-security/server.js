@@ -1,5 +1,6 @@
 require("dotenv").config();
 const express = require("express");
+const helmet = require("helmet");
 const cookieParser = require("cookie-parser");
 const session = require("express-session");
 const SqliteStore = require("better-sqlite3-session-store")(session);
@@ -8,9 +9,11 @@ const path = require("path");
 
 const authRouter = require("./routes/auth");
 const apiRouter = require("./routes/batcomputer");
+const twofaRouter = require("./routes/twofa");
 const viewsRouter = require("./routes/views");
 
 const app = express();
+app.use(helmet());
 app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -33,6 +36,7 @@ app.use(session({
 
 app.use("/auth", authRouter);
 app.use("/api", apiRouter);
+app.use("/api/2fa", twofaRouter);
 app.use(viewsRouter);
 
 app.use((_req, res) => {

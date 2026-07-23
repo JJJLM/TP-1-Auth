@@ -31,16 +31,7 @@
       <p style="margin-top: 1.25rem;">
         Déjà inscrit ? <a href="/auth/login">Entre dans la batcave</a>
       </p>
-      <script>
-        const params = new URLSearchParams(window.location.search);
-        const error = params.get("error");
-        if (error) {
-          const p = document.createElement("p");
-          p.className = "error";
-          p.textContent = error;
-          document.querySelector("main").appendChild(p);
-        }
-      </script>
+      <script src="/error-params.js"></script>
     </main>
   </body>
 </html>
