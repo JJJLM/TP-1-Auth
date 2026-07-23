@@ -3,7 +3,7 @@ const crypto = require("crypto");
 const qrcode = require("qrcode");
 const { authenticator } = require("@otplib/preset-v11");
 const db = require("../config/db");
-const checkAuthApi = require("../middlewares/checkAuthApi");
+const checkAuthApiNoTwoFA = require("../middlewares/checkAuthApiNoTwoFA");
 
 const router = express.Router();
 
@@ -36,7 +36,7 @@ function issueTokens(res, user) {
   });
 }
 
-router.get("/setup", checkAuthApi, async (req, res) => {
+router.get("/setup", checkAuthApiNoTwoFA, async (req, res) => {
   const secret = authenticator.generateSecret();
   const otpauthUrl = authenticator.keyuri(req.user.username, "Batcave", secret);
   db.prepare("UPDATE users SET two_factor_secret = ? WHERE id = ?").run(
@@ -49,7 +49,7 @@ router.get("/setup", checkAuthApi, async (req, res) => {
     qrCode: qrDataUrl,
   });
 });
-router.post("/confirm", checkAuthApi, (req, res) => {
+router.post("/confirm", checkAuthApiNoTwoFA, (req, res) => {
   const { totpCode } = req.body;
   if (!totpCode) {
     return res.status(400).json({ error: "Code TOTP requis." });
